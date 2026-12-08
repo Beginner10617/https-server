@@ -167,7 +167,7 @@ int main(int argc, char *argv[]) {
           client_list.clients[i - 1].is_connected = false;
           continue;
         }
-        printf("%x ", out);
+        printf("%c", out);
         fflush(stdout);
       }
     }
