@@ -26,6 +26,27 @@ void HttpRequest_display(HttpRequest req) {
   printf("}");
 }
 
+void HttpResponse_display(HttpResponse rsp) {
+  printf("{\n\tversion: \"%s\"\n\tstatus-code: %u\n\treason-phrase: \"%s\"",
+         rsp.version, rsp.status_code, rsp.reason_phrase);
+  printf("\n\theaders: {\n");
+  for (size_t i = 0; i < rsp.header_count; i++) {
+    printf("\t\t");
+    HttpHeader_display(rsp.headers[i]);
+    if (i != rsp.header_count - 1)
+      printf(",\n");
+    else
+      printf("\n\t}\n");
+  }
+  if (rsp.body) {
+    printf("\tbody: ");
+    for (size_t i = 0; i < rsp.body_length; i++)
+      printf("%x ", rsp.body[i]);
+    printf("\n");
+  }
+  printf("}");
+}
+
 int main() {
   HttpHeader *headers = malloc(sizeof(HttpHeader) * 11);
 
