@@ -158,7 +158,7 @@ int main(int argc, char *argv[]) {
       client *tmp_client = &client_list.clients[i - 1];
       if (!tmp_client->is_connected)
         continue;
-      if (all_fd[i].revents & POLLIN) {
+      while (all_fd[i].revents & POLLIN) {
         uint8_t out;
         ssize_t res = read(all_fd[i].fd, &out, 1);
         if (res == 0) {
