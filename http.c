@@ -1,6 +1,10 @@
 #include "http.h"
+#include <assert.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 void HttpHeader_display(HttpHeader header) {
   printf("{\"%s\": \"%s\"}", header.name, header.value);
 }
@@ -45,6 +49,43 @@ void HttpResponse_display(HttpResponse rsp) {
     printf("\n");
   }
   printf("}");
+}
+
+void byte_stream_init(byte_stream *bs) {
+  assert(bs);
+  bs->cap = 1;
+  bs->size = 0;
+  bs->head = 0;
+  bs->stream = malloc(sizeof(uint8_t) * bs->cap);
+}
+
+void byte_stream_push(uint8_t c, byte_stream *bs) {
+  assert(bs && c);
+  if (bs->size == bs->cap) {
+    size_t new_cap = bs->cap * 2;
+    uint8_t *tmp = malloc(sizeof(uint8_t) * new_cap);
+    assert(tmp);
+    memcpy(tmp, bs->stream + bs->head, bs->size - bs->head);
+    if (bs->head)
+      memcpy(tmp + bs->size - bs->head, bs->stream, bs->head);
+    free(bs->stream);
+    bs->stream = tmp;
+    bs->cap = new_cap;
+  }
+  size_t index = (bs->head + bs->size) % bs->cap;
+  bs->stream[index] = c;
+  bs->size++;
+}
+
+uint8_t byte_stream_top(byte_stream bs, size_t offset) {
+  assert(bs.size > offset);
+  return bs.stream[(bs.head + offset) % bs.cap];
+}
+
+void byte_stream_pop(byte_stream *bs, size_t size) {
+  assert(bs->size <= size);
+  bs->head = (bs->head + size) % bs->cap;
+  bs->size -= size;
 }
 
 int main() {
