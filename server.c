@@ -1,3 +1,4 @@
+#include "http.h"
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <poll.h>
@@ -20,6 +21,9 @@
 #define PORT 8080
 #define TIMEOUT_MS 5
 #define DEF_THREADS 0
+
+byte_stream bs;
+HttpRequest req;
 
 bool is_num(char *c_str) {
   char *x = c_str;
@@ -81,6 +85,7 @@ void clear_dyn_arr_client(dyn_arr_client *arr) { // remove all disconnected
 }
 
 int main(int argc, char *argv[]) {
+  byte_stream_init(&bs);
   int n_threads = DEF_THREADS;
   int server = socket(AF_INET, SOCK_STREAM, 0);
   if (server == -1) {
@@ -158,7 +163,7 @@ int main(int argc, char *argv[]) {
       client *tmp_client = &client_list.clients[i - 1];
       if (!tmp_client->is_connected)
         continue;
-      while (all_fd[i].revents & POLLIN) {
+      if (all_fd[i].revents & POLLIN) {
         uint8_t out;
         ssize_t res = read(all_fd[i].fd, &out, 1);
         if (res == 0) {
@@ -167,8 +172,14 @@ int main(int argc, char *argv[]) {
           client_list.clients[i - 1].is_connected = false;
           continue;
         }
-        printf("%c", out);
+        byte_stream_push(out, &bs);
+      }
+      size_t o = byte_stream_check_request(&req, &bs);
+      if (o) {
+        HttpRequest_display(req);
+        printf("\n");
         fflush(stdout);
+        byte_stream_pop(&bs, o);
       }
     }
     clear_dyn_arr_client(&client_list);

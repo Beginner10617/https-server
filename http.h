@@ -52,5 +52,5 @@ void byte_stream_init(byte_stream *bs);
 void byte_stream_push(uint8_t c, byte_stream *bs);
 uint8_t byte_stream_top(byte_stream bs, size_t offset);
 void byte_stream_pop(byte_stream *bs, size_t size);
-bool byte_stream_check_request(HttpRequest *req, byte_stream *bs);
+size_t byte_stream_check_request(HttpRequest *req, byte_stream *bs);
 #endif

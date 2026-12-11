@@ -88,6 +88,206 @@ void byte_stream_pop(byte_stream *bs, size_t size) {
   bs->size -= size;
 }
 
+bool isws(uint8_t c) { return c == ' ' || c == '\t'; }
+
+size_t byte_stream_check_request(HttpRequest *req, byte_stream *bs) {
+  assert(req && bs);
+  size_t offset = 0;
+
+  // method
+  size_t len = 0;
+  while (offset + len < bs->size && !isws(byte_stream_top(*bs, offset + len)))
+    len++;
+  if (offset + len == bs->size) {
+    return 0;
+  }
+  req->method = malloc(sizeof(char) * (len + 1));
+  assert(req->method);
+  for (size_t i = 0; i < len; i++)
+    req->method[i] = byte_stream_top(*bs, offset + i);
+  req->method[len] = 0;
+  offset += len;
+  if (offset + 1 < bs->size && isws(byte_stream_top(*bs, offset)))
+    offset++;
+  else {
+    free(req->method);
+    req->method = NULL;
+    return 0;
+  }
+
+  // target
+  len = 0;
+  while (offset + len < bs->size && !isws(byte_stream_top(*bs, offset + len)))
+    len++;
+  if (offset + len == bs->size) {
+    free(req->method);
+    req->method = NULL;
+    return 0;
+  }
+  req->target = malloc(sizeof(char) * (len + 1));
+  for (size_t i = 0; i < len; i++)
+    req->target[i] = byte_stream_top(*bs, offset + i);
+  req->target[len] = 0;
+  offset += len;
+  if (offset + 1 < bs->size && isws(byte_stream_top(*bs, offset)))
+    offset++;
+  else {
+    free(req->method);
+    free(req->target);
+    req->method = NULL;
+    req->target = NULL;
+    return 0;
+  }
+
+  // version
+  len = 0;
+  while (offset + len < bs->size && byte_stream_top(*bs, offset + len) != '\r')
+    len++;
+  if (offset + len == bs->size) {
+    free(req->method);
+    free(req->target);
+    req->method = NULL;
+    req->target = NULL;
+    return 0;
+  }
+  req->version = malloc(sizeof(char) * (len + 1));
+  for (size_t i = 0; i < len; i++)
+    req->version[i] = byte_stream_top(*bs, offset + i);
+  req->version[len] = 0;
+  offset += len;
+
+  // CRLF
+  if (byte_stream_top(*bs, offset) == '\r' && offset + 1 < bs->size &&
+      byte_stream_top(*bs, offset + 1) == '\n') {
+    offset += 2;
+  } else {
+    free(req->method);
+    free(req->target);
+    free(req->version);
+    req->method = NULL;
+    req->target = NULL;
+    req->version = NULL;
+    return 0;
+  }
+
+  // headers
+  req->headers = malloc(sizeof(HttpHeader));
+  req->header_count = 0;
+  size_t header_cap = 1;
+  while (1) {
+    if (req->header_count == header_cap) {
+      header_cap *= 2;
+      HttpHeader *tmp = realloc(req->headers, header_cap * sizeof(HttpHeader));
+      assert(tmp);
+      req->headers = tmp;
+    }
+    // name
+    len = 0;
+    while (offset + len < bs->size && byte_stream_top(*bs, offset + len) != ':')
+      len++;
+    if (offset + len == bs->size) {
+      free(req->method);
+      free(req->target);
+      free(req->version);
+      for (size_t i = 0; i < req->header_count; i++) {
+        free(req->headers[i].name);
+        free(req->headers[i].value);
+      }
+      free(req->headers);
+      req->header_count = 0;
+      return 0;
+    }
+    req->headers[req->header_count].name = malloc(sizeof(char) * (len + 1));
+    assert(req->headers[req->header_count].name);
+    for (size_t i = 0; i < len; i++)
+      req->headers[req->header_count].name[i] =
+          byte_stream_top(*bs, offset + i);
+    req->headers[req->header_count].name[len] = 0;
+
+    // optional white space
+    offset += len + 1;
+    if (offset < bs->size && byte_stream_top(*bs, offset) == ' ')
+      offset++;
+    else if (offset >= bs->size) {
+      free(req->method);
+      free(req->target);
+      free(req->version);
+      free(req->headers[req->header_count].name);
+      for (size_t i = 0; i < req->header_count; i++) {
+        free(req->headers[i].name);
+        free(req->headers[i].value);
+      }
+      free(req->headers);
+      req->header_count = 0;
+      return 0;
+    }
+
+    // value
+    len = 0;
+    while (offset + len < bs->size &&
+           byte_stream_top(*bs, offset + len) != '\r')
+      len++;
+    if (offset + len == bs->size) {
+      free(req->method);
+      free(req->target);
+      free(req->version);
+      free(req->headers[req->header_count].name);
+      for (size_t i = 0; i < req->header_count; i++) {
+        free(req->headers[i].name);
+        free(req->headers[i].value);
+      }
+      free(req->headers);
+      req->header_count = 0;
+      return 0;
+    }
+    req->headers[req->header_count].value = malloc(sizeof(char) * (len + 1));
+    assert(req->headers[req->header_count].value);
+    for (size_t i = 0; i < len; i++)
+      req->headers[req->header_count].value[i] =
+          byte_stream_top(*bs, offset + i);
+    req->headers[req->header_count].value[len] = 0;
+    offset += len;
+    fflush(stdout);
+
+    // crlf
+    if (byte_stream_top(*bs, offset) == '\r' && (offset + 1 < bs->size) &&
+        byte_stream_top(*bs, offset + 1) == '\n') {
+      offset += 2;
+    } else {
+      free(req->method);
+      free(req->target);
+      free(req->version);
+      for (size_t i = 0; i <= req->header_count; i++) {
+        free(req->headers[i].name);
+        free(req->headers[i].value);
+      }
+      free(req->headers);
+      req->header_count = 0;
+      return 0;
+    }
+    if (offset == bs->size) {
+      free(req->method);
+      free(req->target);
+      free(req->version);
+      for (size_t i = 0; i <= req->header_count; i++) {
+        free(req->headers[i].name);
+        free(req->headers[i].value);
+      }
+      free(req->headers);
+      req->header_count = 0;
+      return 0;
+    }
+    if (byte_stream_top(*bs, offset) == '\r' && offset + 1 < bs->size &&
+        byte_stream_top(*bs, offset + 1) == '\n') {
+      offset += 2;
+      break;
+    }
+    req->header_count++;
+  }
+  // ignoring body for now
+  return offset;
+}
+/*
 int main() {
   HttpHeader *headers = malloc(sizeof(HttpHeader) * 11);
 
@@ -107,27 +307,31 @@ int main() {
 
   headers[4].name = "Accept";
   headers[4].value =
-      "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+      "text/html,application/xhtml+xml,application/xml;q=0.9,
+*;
+q = 0.8 ";
 
-  headers[5].name = "Sec-Fetch-Site";
-  headers[5].value = "none";
+    headers[5]
+        .name = "Sec-Fetch-Site";
+headers[5].value = "none";
 
-  headers[6].name = "Sec-Fetch-Mode";
-  headers[6].value = "navigate";
+headers[6].name = "Sec-Fetch-Mode";
+headers[6].value = "navigate";
 
-  headers[7].name = "Accept-Language";
-  headers[7].value = "en-IN,en-GB;q=0.9,en;q=0.8";
+headers[7].name = "Accept-Language";
+headers[7].value = "en-IN,en-GB;q=0.9,en;q=0.8";
 
-  headers[8].name = "Priority";
-  headers[8].value = "u=0, i";
+headers[8].name = "Priority";
+headers[8].value = "u=0, i";
 
-  headers[9].name = "Accept-Encoding";
-  headers[9].value = "gzip, deflate";
+headers[9].name = "Accept-Encoding";
+headers[9].value = "gzip, deflate";
 
-  headers[10].name = "Connection";
-  headers[10].value = "keep-alive";
+headers[10].name = "Connection";
+headers[10].value = "keep-alive";
 
-  HttpRequest req = {"GET", "/", "HTTP/1.1", headers, 11, "HELLO WORLD!", 12};
-  HttpRequest_display(req);
-  return 0;
+HttpRequest req = {"GET", "/", "HTTP/1.1", headers, 11, "HELLO WORLD!", 12};
+HttpRequest_display(req);
+return 0;
 }
+*/
