@@ -284,7 +284,43 @@ size_t byte_stream_check_request(HttpRequest *req, byte_stream *bs) {
     }
     req->header_count++;
   }
-  // ignoring body for now
+
+  // body (offset is at the end of headers)
+  int body_encoding = 0;
+  size_t size = 0;
+  for (size_t i = 0; i < req->header_count; i++) {
+    if (strcmp(req->headers[i].name, "Content-Length") == 0) {
+      size = atoi(req->headers[i].value);
+      body_encoding |= 1;
+    } else if (strcmp(req->headers[i].name, "Transfer-Encoding") == 0 &&
+               strcmp(req->headers[i].value, "chunked") == 0)
+      body_encoding |= 2;
+  }
+  if (body_encoding > 1) {
+    //
+  } else if (body_encoding == 1) {
+    req->body_length = size;
+    req->body = malloc(sizeof(char) * (size + 1));
+    for (size_t i = 0; i < size; i++) {
+      if (offset + i >= bs->size) {
+        free(req->method);
+        free(req->target);
+        free(req->version);
+        for (size_t i = 0; i <= req->header_count; i++) {
+          free(req->headers[i].name);
+          free(req->headers[i].value);
+        }
+        free(req->headers);
+        req->header_count = 0;
+        free(req->body);
+        req->body_length = 0;
+        return 0;
+      }
+      req->body[i] = byte_stream_top(*bs, offset + i);
+    }
+    req->body[size] = 0;
+    offset += size;
+  }
   return offset;
 }
 /*
