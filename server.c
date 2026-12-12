@@ -22,7 +22,6 @@
 #define TIMEOUT_MS 5
 #define DEF_THREADS 0
 
-byte_stream bs;
 HttpRequest req;
 
 bool is_num(char *c_str) {
@@ -39,6 +38,7 @@ typedef struct {
   int file_descriptor;
   struct sockaddr_storage addr;
   socklen_t addr_len;
+  byte_stream bs;
   bool is_connected;
 } client;
 
@@ -65,15 +65,19 @@ void append_dyn_arr_client(client _client, dyn_arr_client *arr) {
     arr->clients = tmp_c;
   }
   arr->clients[arr->size] = _client;
+  byte_stream_init(&arr->clients[arr->size].bs);
   arr->size++;
 }
 
 void clear_dyn_arr_client(dyn_arr_client *arr) { // remove all disconnected
   ssize_t last_connected = arr->size - 1;
-  while (last_connected >= 0 && !arr->clients[last_connected].is_connected)
+  while (last_connected >= 0 && !arr->clients[last_connected].is_connected) {
+    free(arr->clients[last_connected].bs.stream);
     last_connected--;
+  }
   for (ssize_t curr = last_connected; curr >= 0; curr--) {
     if (!arr->clients[curr].is_connected) {
+      free(arr->clients[curr].bs.stream);
       close(arr->clients[curr].file_descriptor);
       client tmp = arr->clients[last_connected];
       arr->clients[last_connected] = arr->clients[curr];
@@ -85,7 +89,6 @@ void clear_dyn_arr_client(dyn_arr_client *arr) { // remove all disconnected
 }
 
 int main(int argc, char *argv[]) {
-  byte_stream_init(&bs);
   int n_threads = DEF_THREADS;
   int server = socket(AF_INET, SOCK_STREAM, 0);
   if (server == -1) {
@@ -165,21 +168,33 @@ int main(int argc, char *argv[]) {
         continue;
       if (all_fd[i].revents & POLLIN) {
         uint8_t out;
-        ssize_t res = read(all_fd[i].fd, &out, 1);
+        ssize_t res;
+        do {
+          res = read(all_fd[i].fd, &out, 1);
+        } while (res < 0 && errno == EINTR);
         if (res == 0) {
           close(all_fd[i].fd);
           LOG_INFO("disconnected %d\n", all_fd[i].fd);
-          client_list.clients[i - 1].is_connected = false;
+          tmp_client->is_connected = false;
+          continue;
+        } else if (res == -1) {
+          if (errno == EAGAIN || errno == EWOULDBLOCK)
+            continue;
+          perror("read");
+          close(all_fd[i].fd);
+          LOG_INFO("disconnected %d\n", all_fd[i].fd);
+          tmp_client->is_connected = false;
           continue;
         }
-        byte_stream_push(out, &bs);
+        byte_stream_push(out, &tmp_client->bs);
       }
-      size_t o = byte_stream_check_request(&req, &bs);
+      size_t o = byte_stream_check_request(&req, &tmp_client->bs);
       if (o) {
+        LOG_INFO("HTTP request fd = %d\n", tmp_client->file_descriptor);
         HttpRequest_display(req);
         printf("\n");
         fflush(stdout);
-        byte_stream_pop(&bs, o);
+        byte_stream_pop(&tmp_client->bs, o);
       }
     }
     clear_dyn_arr_client(&client_list);
