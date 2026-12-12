@@ -27,5 +27,8 @@
 # Vim swp files
 *.swp
 
+# rough work
+*.txt
+
 # Mac specific
 .DS_Store

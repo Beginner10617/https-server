@@ -298,6 +298,107 @@ size_t byte_stream_check_request(HttpRequest *req, byte_stream *bs) {
   }
   if (body_encoding > 1) {
     //
+    size = 1;
+    req->body = malloc(sizeof(char));
+    req->body_length = 0;
+    size_t body_cap = 1;
+
+    while (size) {
+      // chunk size
+      len = 0;
+      while (offset + len < bs->size &&
+             byte_stream_top(*bs, offset + len) != '\r')
+        len++;
+      if (offset + len == bs->size) {
+        free(req->method);
+        free(req->target);
+        free(req->version);
+        for (size_t i = 0; i <= req->header_count; i++) {
+          free(req->headers[i].name);
+          free(req->headers[i].value);
+        }
+        free(req->headers);
+        req->header_count = 0;
+        free(req->body);
+        req->body_length = 0;
+        return 0;
+      }
+      char *tmp = malloc(sizeof(char) * (len + 1));
+      for (size_t i = 0; i < len; i++)
+        tmp[i] = byte_stream_top(*bs, offset + i);
+      tmp[len] = 0;
+      size = atoi(tmp);
+      free(tmp);
+      offset += len;
+
+      if (byte_stream_top(*bs, offset) == '\r' && (offset + 1 < bs->size) &&
+          byte_stream_top(*bs, offset + 1) == '\n') {
+        offset += 2;
+      } else {
+        free(req->method);
+        free(req->target);
+        free(req->version);
+        for (size_t i = 0; i <= req->header_count; i++) {
+          free(req->headers[i].name);
+          free(req->headers[i].value);
+        }
+        free(req->headers);
+        req->header_count = 0;
+        free(req->body);
+        req->body_length = 0;
+        return 0;
+      }
+
+      // ingesting the chunk
+      if (req->body_length + size >= body_cap) {
+        size_t new_cap = body_cap * 2;
+        while (req->body_length + size >= new_cap)
+          new_cap *= 2;
+        uint8_t *tmp_u = realloc(req->body, new_cap);
+        assert(tmp_u);
+        req->body = tmp_u;
+        body_cap = new_cap;
+      }
+      for (size_t i = 0; i < size; i++) {
+        if (offset + i >= bs->size) {
+          free(req->method);
+          free(req->target);
+          free(req->version);
+          for (size_t i = 0; i <= req->header_count; i++) {
+            free(req->headers[i].name);
+            free(req->headers[i].value);
+          }
+          free(req->headers);
+          req->header_count = 0;
+          free(req->body);
+          req->body_length = 0;
+          return 0;
+        }
+        req->body[req->body_length + i] = byte_stream_top(*bs, offset + i);
+      }
+      req->body_length += size;
+      offset += size;
+
+      if (byte_stream_top(*bs, offset) == '\r' && (offset + 1 < bs->size) &&
+          byte_stream_top(*bs, offset + 1) == '\n') {
+        offset += 2;
+      } else {
+        free(req->method);
+        free(req->target);
+        free(req->version);
+        for (size_t i = 0; i <= req->header_count; i++) {
+          free(req->headers[i].name);
+          free(req->headers[i].value);
+        }
+        free(req->headers);
+        req->header_count = 0;
+        free(req->body);
+        req->body_length = 0;
+        return 0;
+      }
+    }
+    req->body[req->body_length] = 0;
+
   } else if (body_encoding == 1) {
     req->body_length = size;
     req->body = malloc(sizeof(char) * (size + 1));
