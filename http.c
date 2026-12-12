@@ -327,7 +327,7 @@ size_t byte_stream_check_request(HttpRequest *req, byte_stream *bs) {
       for (size_t i = 0; i < len; i++)
         tmp[i] = byte_stream_top(*bs, offset + i);
       tmp[len] = 0;
-      size = atoi(tmp);
+      size = strtoul(tmp, NULL, 16);
       free(tmp);
       offset += len;
 
@@ -378,6 +378,20 @@ size_t byte_stream_check_request(HttpRequest *req, byte_stream *bs) {
       }
       req->body_length += size;
       offset += size;
+      if (offset >= bs->size) {
+        free(req->method);
+        free(req->target);
+        free(req->version);
+        for (size_t i = 0; i <= req->header_count; i++) {
+          free(req->headers[i].name);
+          free(req->headers[i].value);
+        }
+        free(req->headers);
+        req->header_count = 0;
+        free(req->body);
+        req->body_length = 0;
+        return 0;
+      }
 
       if (byte_stream_top(*bs, offset) == '\r' && (offset + 1 < bs->size) &&
           byte_stream_top(*bs, offset + 1) == '\n') {
