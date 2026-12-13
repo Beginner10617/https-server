@@ -10,6 +10,7 @@
 #include <sys/errno.h>
 #include <sys/socket.h>
 #include <unistd.h>
+
 #define PORT 8080
 #define TIMEOUT_MS 5
 #define DEF_THREADS 0
@@ -88,6 +89,7 @@ int main(int argc, char *argv[]) {
     }
 
     if (all_fd[0].revents & POLLIN) {
+      // making new connections
       client tmp_client;
       tmp_client.addr_len = sizeof(tmp_client.addr);
       tmp_client.file_descriptor = accept(
@@ -108,7 +110,7 @@ int main(int argc, char *argv[]) {
         uint8_t out[4096];
         ssize_t res;
         do {
-          res = read(all_fd[i].fd, &out, 1);
+          res = read(all_fd[i].fd, &out, 4096);
         } while (res < 0 && errno == EINTR);
         if (res == 0) {
           close(all_fd[i].fd);
@@ -124,15 +126,15 @@ int main(int argc, char *argv[]) {
           tmp_client->is_connected = false;
           continue;
         }
-        byte_stream_push(out, res, &tmp_client->bs);
+        byte_stream_push(out, res, &tmp_client->read_bs);
       }
-      size_t o = byte_stream_check_request(&req, &tmp_client->bs);
+      size_t o = byte_stream_check_request(&req, &tmp_client->read_bs);
       if (o) {
         LOG_INFO("HTTP request fd = %d\n", tmp_client->file_descriptor);
         HttpRequest_display(req);
         fflush(stdout);
         req_que_push(&tmp_client->req_queue, req);
-        byte_stream_pop(&tmp_client->bs, o);
+        byte_stream_pop(&tmp_client->read_bs, o);
       }
     }
     clear_dyn_arr_client(&client_list);

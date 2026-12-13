@@ -24,7 +24,7 @@ void append_dyn_arr_client(client _client, dyn_arr_client *arr) {
     arr->clients = tmp_c;
   }
   arr->clients[arr->size] = _client;
-  byte_stream_init(&arr->clients[arr->size].bs);
+  byte_stream_init(&arr->clients[arr->size].read_bs);
   req_que_init(&arr->clients[arr->size].req_queue);
   arr->size++;
 }
@@ -32,13 +32,13 @@ void append_dyn_arr_client(client _client, dyn_arr_client *arr) {
 void clear_dyn_arr_client(dyn_arr_client *arr) { // remove all disconnected
   ssize_t last_connected = arr->size - 1;
   while (last_connected >= 0 && !arr->clients[last_connected].is_connected) {
-    free(arr->clients[last_connected].bs.stream);
+    free(arr->clients[last_connected].read_bs.stream);
     req_que_destroy(&arr->clients[last_connected].req_queue);
     last_connected--;
   }
   for (ssize_t curr = last_connected; curr >= 0; curr--) {
     if (!arr->clients[curr].is_connected) {
-      free(arr->clients[curr].bs.stream);
+      free(arr->clients[curr].read_bs.stream);
       req_que_destroy(&arr->clients[curr].req_queue);
       close(arr->clients[curr].file_descriptor);
       client tmp = arr->clients[last_connected];

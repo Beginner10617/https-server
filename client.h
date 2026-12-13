@@ -2,6 +2,7 @@
 #define CLIENT_H
 #include "http.h"
 #include <arpa/inet.h>
+#include <stdint.h>
 
 #define LOG_INFO(format, ...)                                                  \
   fprintf(stderr, "[INFO] " format "\n", ##__VA_ARGS__)
@@ -24,7 +25,9 @@ typedef struct {
   int file_descriptor;
   struct sockaddr_storage addr;
   socklen_t addr_len;
-  byte_stream bs;
+  byte_stream read_bs;
+  uint8_t *write_buf;
+  size_t write_buf_size;
   http_request_queue req_queue;
   bool is_connected;
 } client;
