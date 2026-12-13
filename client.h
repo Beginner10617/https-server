@@ -18,6 +18,7 @@ typedef struct {
 void req_que_init(http_request_queue *que);
 void req_que_push(http_request_queue *que, HttpRequest req);
 HttpRequest req_que_pop(http_request_queue *que);
+void req_que_destroy(http_request_queue *que);
 
 typedef struct {
   int file_descriptor;

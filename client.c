@@ -1,6 +1,9 @@
 #include "client.h"
+#include "http.h"
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 void init_dyn_arr_client(dyn_arr_client *arr) {
@@ -42,4 +45,45 @@ void clear_dyn_arr_client(dyn_arr_client *arr) { // remove all disconnected
     }
   }
   arr->size = last_connected + 1;
+}
+
+void req_que_init(http_request_queue *que) {
+  assert(que);
+  que->size = 0;
+  que->cap = 1;
+  que->head = 0;
+  que->requests = malloc(sizeof(HttpRequest));
+}
+
+void req_que_push(http_request_queue *que, HttpRequest req) {
+  assert(que);
+  if (que->size == que->cap) {
+    size_t new_cap = 2 * que->cap;
+    HttpRequest *tmp = malloc(sizeof(HttpRequest) * new_cap);
+    assert(tmp);
+    memcpy(tmp, &que->requests[que->head],
+           (que->cap - que->head) * sizeof(HttpRequest));
+    if (que->head)
+      memcpy(&tmp[que->cap - que->head], que->requests,
+             que->head * sizeof(HttpRequest));
+    free(que->requests);
+    que->requests = tmp;
+    que->cap = new_cap;
+  }
+  size_t index = (que->head + que->size) % que->cap;
+  memcpy(&que->requests[index], &req, sizeof(req));
+  que->size++;
+}
+
+HttpRequest req_que_pop(http_request_queue *que) {
+  assert(que && que->size);
+  HttpRequest output;
+  memcpy(&output, &que->requests[que->head], sizeof(output));
+  que->head++;
+  return output;
+}
+
+void req_que_destroy(http_request_queue *que) {
+  assert(que);
+  free(que->requests);
 }
