@@ -59,10 +59,12 @@ void byte_stream_init(byte_stream *bs) {
   bs->stream = malloc(sizeof(uint8_t) * bs->cap);
 }
 
-void byte_stream_push(uint8_t c, byte_stream *bs) {
+void byte_stream_push(uint8_t *c, size_t size, byte_stream *bs) {
   assert(bs && c);
-  if (bs->size == bs->cap) {
+  if (bs->size + size >= bs->cap) {
     size_t new_cap = bs->cap * 2;
+    while (bs->size + size >= new_cap)
+      new_cap *= 2;
     uint8_t *tmp = malloc(sizeof(uint8_t) * new_cap);
     assert(tmp);
     memcpy(tmp, bs->stream + bs->head, bs->size - bs->head);
@@ -73,8 +75,13 @@ void byte_stream_push(uint8_t c, byte_stream *bs) {
     bs->cap = new_cap;
   }
   size_t index = (bs->head + bs->size) % bs->cap;
-  bs->stream[index] = c;
-  bs->size++;
+  if (bs->cap - index < size) {
+    memcpy(&bs->stream[index], c, bs->cap - index);
+    memcpy(&bs->stream[0], &c[bs->cap - index], size - bs->cap + index);
+  } else {
+    memcpy(&bs->stream[index], c, size);
+  }
+  bs->size += size;
 }
 
 uint8_t byte_stream_top(byte_stream bs, size_t offset) {
