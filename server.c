@@ -131,6 +131,7 @@ int main(int argc, char *argv[]) {
         LOG_INFO("HTTP request fd = %d\n", tmp_client->file_descriptor);
         HttpRequest_display(req);
         fflush(stdout);
+        req_que_push(&tmp_client->req_queue, req);
         byte_stream_pop(&tmp_client->bs, o);
       }
     }
