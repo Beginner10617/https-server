@@ -105,7 +105,7 @@ int main(int argc, char *argv[]) {
       if (!tmp_client->is_connected)
         continue;
       if (all_fd[i].revents & POLLIN) {
-        uint8_t out;
+        uint8_t out[4096];
         ssize_t res;
         do {
           res = read(all_fd[i].fd, &out, 1);
@@ -124,7 +124,7 @@ int main(int argc, char *argv[]) {
           tmp_client->is_connected = false;
           continue;
         }
-        byte_stream_push(out, &tmp_client->bs);
+        byte_stream_push(out, res, &tmp_client->bs);
       }
       size_t o = byte_stream_check_request(&req, &tmp_client->bs);
       if (o) {

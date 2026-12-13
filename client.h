@@ -11,10 +11,20 @@
   fprintf(stderr, "[DEBUG] " format "\n", ##__VA_ARGS__)
 
 typedef struct {
+  HttpRequest *requests;
+  size_t size, cap, head;
+} http_request_queue;
+
+void req_que_init(http_request_queue *que);
+void req_que_push(http_request_queue *que, HttpRequest req);
+HttpRequest req_que_pop(http_request_queue *que);
+
+typedef struct {
   int file_descriptor;
   struct sockaddr_storage addr;
   socklen_t addr_len;
   byte_stream bs;
+  http_request_queue req_queue;
   bool is_connected;
 } client;
 
