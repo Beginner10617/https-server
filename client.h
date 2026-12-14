@@ -1,15 +1,9 @@
 #ifndef CLIENT_H
 #define CLIENT_H
 #include "http.h"
+#include "logging.h"
 #include <arpa/inet.h>
 #include <stdint.h>
-
-#define LOG_INFO(format, ...)                                                  \
-  fprintf(stderr, "[INFO] " format "\n", ##__VA_ARGS__)
-#define LOG_ERROR(format, ...)                                                 \
-  fprintf(stderr, "[ERROR] " format "\n", ##__VA_ARGS__)
-#define LOG_DEBUG(format, ...)                                                 \
-  fprintf(stderr, "[DEBUG] " format "\n", ##__VA_ARGS__)
 
 typedef HttpResponse (*ResponseFunction)(HttpRequest);
 

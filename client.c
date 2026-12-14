@@ -26,7 +26,7 @@ void append_dyn_arr_client(client _client, dyn_arr_client *arr) {
       arr->cap *= 2;
     client *tmp_c = realloc(arr->clients, sizeof(client) * arr->cap);
     if (tmp_c == NULL) {
-      LOG_ERROR("unable to allocate space for new clients");
+      LogError("unable to allocate space for new clients");
       return;
     }
     arr->clients = tmp_c;

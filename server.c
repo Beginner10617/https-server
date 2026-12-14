@@ -1,5 +1,6 @@
 #include "client.h"
 #include "http.h"
+#include "logging.h"
 #include <ifaddrs.h>
 #include <poll.h>
 #include <stdbool.h>
@@ -29,10 +30,11 @@ bool is_num(char *c_str) {
 }
 
 int main(int argc, char *argv[]) {
+  LogInit(NULL);
   int n_threads = DEF_THREADS;
   int server = socket(AF_INET, SOCK_STREAM, 0);
   if (server == -1) {
-    LOG_ERROR("error creating socket");
+    LogError("error creating socket");
     return 1;
   }
   struct sockaddr_in addr = {
@@ -43,33 +45,33 @@ int main(int argc, char *argv[]) {
 
   int tmp_i = 1;
   if (setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &tmp_i, sizeof(tmp_i)) < 0) {
-    LOG_ERROR("error setsockopt : %s", strerror(errno));
+    LogError("error setsockopt : %s", strerror(errno));
     return 1;
   }
 
   if (bind(server, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-    LOG_ERROR("error binding : %s", strerror(errno));
+    LogError("error binding : %s", strerror(errno));
     return 1;
   }
   if (listen(server, SOMAXCONN) < 0) { // max 5 connection queue
-    LOG_ERROR("error listening : %s", strerror(errno));
+    LogError("error listening : %s", strerror(errno));
     return 1;
   }
 
   dyn_arr_client client_list;
   init_dyn_arr_client(&client_list);
 
-  LOG_INFO("Server running on port %d", PORT);
+  LogInfo("Server running on port %d", PORT);
   struct ifaddrs *if_addr;
   if (getifaddrs(&if_addr) < 0) {
-    LOG_ERROR("error getifaddrs : %s", strerror(errno));
+    LogError("error getifaddrs : %s", strerror(errno));
   }
   for (struct ifaddrs *ifa = if_addr; ifa != NULL; ifa = ifa->ifa_next) {
     if (ifa->ifa_addr && ifa->ifa_addr->sa_family == AF_INET) {
       char ip[INET_ADDRSTRLEN];
       inet_ntop(AF_INET, &((struct sockaddr_in *)ifa->ifa_addr)->sin_addr, ip,
                 sizeof(ip));
-      LOG_INFO("%s: %s", ifa->ifa_name, ip);
+      LogInfo("%s: %s", ifa->ifa_name, ip);
     }
   }
 
@@ -87,7 +89,7 @@ int main(int argc, char *argv[]) {
     }
 
     if (poll(all_fd, fd_count, TIMEOUT_MS) < 0) {
-      LOG_ERROR("error poll : %s", strerror(errno));
+      LogError("error poll : %s", strerror(errno));
       continue;
     }
 
@@ -102,8 +104,8 @@ int main(int argc, char *argv[]) {
       }
       tmp_client.is_connected = true;
       append_dyn_arr_client(tmp_client, &client_list);
-      LOG_INFO("connected client with file_descriptor = %d",
-               tmp_client.file_descriptor);
+      LogInfo("connected client with file_descriptor = %d",
+              tmp_client.file_descriptor);
     }
     for (size_t i = 1; i < fd_count; i++) {
       client *tmp_client = &client_list.clients[i - 1];
@@ -135,7 +137,7 @@ int main(int argc, char *argv[]) {
             } else {
               perror("write");
               close(all_fd[i].fd);
-              LOG_INFO("disconnected %d", all_fd[i].fd);
+              LogInfo("disconnected %d", all_fd[i].fd);
               tmp_client->is_connected = false;
               continue;
             }
@@ -150,7 +152,7 @@ int main(int argc, char *argv[]) {
         } while (res < 0 && errno == EINTR);
         if (res == 0) {
           close(all_fd[i].fd);
-          LOG_INFO("disconnected %d", all_fd[i].fd);
+          LogInfo("disconnected %d", all_fd[i].fd);
           tmp_client->is_connected = false;
           continue;
         } else if (res == -1) {
@@ -159,7 +161,7 @@ int main(int argc, char *argv[]) {
           } else {
             perror("read");
             close(all_fd[i].fd);
-            LOG_INFO("disconnected %d", all_fd[i].fd);
+            LogInfo("disconnected %d", all_fd[i].fd);
             tmp_client->is_connected = false;
             continue;
           }
@@ -168,7 +170,7 @@ int main(int argc, char *argv[]) {
       }
       size_t o = byte_stream_check_request(&req, &tmp_client->read_bs);
       if (o) {
-        LOG_INFO("HTTP request fd = %d", tmp_client->file_descriptor);
+        LogInfo("HTTP request fd = %d", tmp_client->file_descriptor);
         HttpRequest_display(req);
         fflush(stdout);
         req_que_push(&tmp_client->req_queue, req);
@@ -180,7 +182,7 @@ int main(int argc, char *argv[]) {
         tmp_client->write_buf =
             HttpResponse_to_bytes(tmp_rsp, &tmp_client->write_buf_size);
         tmp_client->write_buf_done = 0;
-        LOG_INFO("HTTP response fd = %d", tmp_client->file_descriptor);
+        LogInfo("HTTP response fd = %d", tmp_client->file_descriptor);
         HttpResponse_display(tmp_rsp);
       }
     }
