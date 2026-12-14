@@ -1,4 +1,5 @@
 #include "client.h"
+#include "http.h"
 #include <ifaddrs.h>
 #include <poll.h>
 #include <stdbool.h>
@@ -106,6 +107,9 @@ int main(int argc, char *argv[]) {
       client *tmp_client = &client_list.clients[i - 1];
       if (!tmp_client->is_connected)
         continue;
+      if (all_fd[i].revents & POLLOUT) {
+        // TODO: send write_buf if not null, and update accordingly
+      }
       if (all_fd[i].revents & POLLIN) {
         uint8_t out[4096];
         ssize_t res;
@@ -135,6 +139,13 @@ int main(int argc, char *argv[]) {
         fflush(stdout);
         req_que_push(&tmp_client->req_queue, req);
         byte_stream_pop(&tmp_client->read_bs, o);
+      }
+      if (tmp_client->write_buf == NULL && tmp_client->req_queue.size) {
+        HttpRequest tmp_req = req_que_pop(&tmp_client->req_queue);
+        HttpResponse tmp_rsp = tmp_client->rsp_fun(tmp_req);
+        // TODO: HttpResponse_to_bytes needs to be implemented
+        tmp_client->write_buf =
+            HttpResponse_to_bytes(tmp_rsp, &tmp_client->write_buf_size);
       }
     }
     clear_dyn_arr_client(&client_list);

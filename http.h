@@ -55,5 +55,5 @@ uint8_t byte_stream_top(byte_stream bs, size_t offset);
 void byte_stream_pop(byte_stream *bs, size_t size);
 size_t byte_stream_check_request(HttpRequest *req, byte_stream *bs);
 
-uint8_t *HttpResponse_to_bytes(HttpResponse rsp);
+uint8_t *HttpResponse_to_bytes(HttpResponse rsp, size_t *size);
 #endif

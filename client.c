@@ -1,10 +1,18 @@
 #include "client.h"
 #include "http.h"
+#include "response.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+void client_init(client *c) {
+  byte_stream_init(&c->read_bs);
+  req_que_init(&c->req_queue);
+  c->write_buf = NULL;
+  c->rsp_fun = http_response_generator;
+}
 
 void init_dyn_arr_client(dyn_arr_client *arr) {
   arr->clients = malloc(sizeof(client));
@@ -24,8 +32,7 @@ void append_dyn_arr_client(client _client, dyn_arr_client *arr) {
     arr->clients = tmp_c;
   }
   arr->clients[arr->size] = _client;
-  byte_stream_init(&arr->clients[arr->size].read_bs);
-  req_que_init(&arr->clients[arr->size].req_queue);
+  client_init(&arr->clients[arr->size]);
   arr->size++;
 }
 
@@ -34,12 +41,16 @@ void clear_dyn_arr_client(dyn_arr_client *arr) { // remove all disconnected
   while (last_connected >= 0 && !arr->clients[last_connected].is_connected) {
     free(arr->clients[last_connected].read_bs.stream);
     req_que_destroy(&arr->clients[last_connected].req_queue);
+    if (arr->clients[last_connected].write_buf)
+      free(arr->clients[last_connected].write_buf);
     last_connected--;
   }
   for (ssize_t curr = last_connected; curr >= 0; curr--) {
     if (!arr->clients[curr].is_connected) {
       free(arr->clients[curr].read_bs.stream);
       req_que_destroy(&arr->clients[curr].req_queue);
+      if (arr->clients[curr].write_buf)
+        free(arr->clients[curr].write_buf);
       close(arr->clients[curr].file_descriptor);
       client tmp = arr->clients[last_connected];
       arr->clients[last_connected] = arr->clients[curr];

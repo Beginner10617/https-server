@@ -11,6 +11,8 @@
 #define LOG_DEBUG(format, ...)                                                 \
   fprintf(stderr, "[DEBUG] " format "\n", ##__VA_ARGS__)
 
+typedef HttpResponse (*ResponseFunction)(HttpRequest);
+
 typedef struct {
   HttpRequest *requests;
   size_t size, cap, head;
@@ -25,12 +27,14 @@ typedef struct {
   int file_descriptor;
   struct sockaddr_storage addr;
   socklen_t addr_len;
+  ResponseFunction rsp_fun;
   byte_stream read_bs;
   uint8_t *write_buf;
-  size_t write_buf_size;
+  size_t write_buf_size, write_buf_left;
   http_request_queue req_queue;
   bool is_connected;
 } client;
+void client_init(client *c);
 
 typedef struct {
   client *clients;
