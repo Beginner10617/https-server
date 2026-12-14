@@ -93,7 +93,8 @@ HttpRequest req_que_pop(http_request_queue *que) {
   assert(que && que->size);
   HttpRequest output;
   memcpy(&output, &que->requests[que->head], sizeof(output));
-  que->head++;
+  que->head = (que->head + 1) % que->cap;
+  que->size--;
   return output;
 }
 

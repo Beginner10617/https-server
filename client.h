@@ -30,7 +30,7 @@ typedef struct {
   ResponseFunction rsp_fun;
   byte_stream read_bs;
   uint8_t *write_buf;
-  size_t write_buf_size, write_buf_left;
+  size_t write_buf_size, write_buf_done;
   http_request_queue req_queue;
   bool is_connected;
 } client;

@@ -82,6 +82,8 @@ int main(int argc, char *argv[]) {
     for (size_t i = 1; i < fd_count; i++) {
       all_fd[i].fd = client_list.clients[i - 1].file_descriptor;
       all_fd[i].events = POLLIN;
+      if (client_list.clients[i - 1].write_buf)
+        all_fd[i].events |= POLLOUT;
     }
 
     if (poll(all_fd, fd_count, TIMEOUT_MS) < 0) {
@@ -109,6 +111,36 @@ int main(int argc, char *argv[]) {
         continue;
       if (all_fd[i].revents & POLLOUT) {
         // TODO: send write_buf if not null, and update accordingly
+        if (tmp_client->write_buf) {
+          size_t remaining =
+              tmp_client->write_buf_size - tmp_client->write_buf_done;
+          ssize_t res;
+          do {
+            res = write(all_fd[i].fd,
+                        tmp_client->write_buf + tmp_client->write_buf_done,
+                        remaining);
+          } while (res < 0 && errno == EINTR);
+
+          if (res > 0) {
+            tmp_client->write_buf_done += res;
+            if (tmp_client->write_buf_done == tmp_client->write_buf_size) {
+              free(tmp_client->write_buf);
+              tmp_client->write_buf = NULL;
+              tmp_client->write_buf_size = 0;
+              tmp_client->write_buf_done = 0;
+            }
+          } else if (res < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+              // Wait for the next POLLOUT.
+            } else {
+              perror("write");
+              close(all_fd[i].fd);
+              LOG_INFO("disconnected %d", all_fd[i].fd);
+              tmp_client->is_connected = false;
+              continue;
+            }
+          }
+        }
       }
       if (all_fd[i].revents & POLLIN) {
         uint8_t out[4096];
@@ -118,23 +150,25 @@ int main(int argc, char *argv[]) {
         } while (res < 0 && errno == EINTR);
         if (res == 0) {
           close(all_fd[i].fd);
-          LOG_INFO("disconnected %d\n", all_fd[i].fd);
+          LOG_INFO("disconnected %d", all_fd[i].fd);
           tmp_client->is_connected = false;
           continue;
         } else if (res == -1) {
-          if (errno == EAGAIN || errno == EWOULDBLOCK)
+          if (errno == EAGAIN || errno == EWOULDBLOCK) {
             continue;
-          perror("read");
-          close(all_fd[i].fd);
-          LOG_INFO("disconnected %d\n", all_fd[i].fd);
-          tmp_client->is_connected = false;
-          continue;
-        }
-        byte_stream_push(out, res, &tmp_client->read_bs);
+          } else {
+            perror("read");
+            close(all_fd[i].fd);
+            LOG_INFO("disconnected %d", all_fd[i].fd);
+            tmp_client->is_connected = false;
+            continue;
+          }
+        } else
+          byte_stream_push(out, res, &tmp_client->read_bs);
       }
       size_t o = byte_stream_check_request(&req, &tmp_client->read_bs);
       if (o) {
-        LOG_INFO("HTTP request fd = %d\n", tmp_client->file_descriptor);
+        LOG_INFO("HTTP request fd = %d", tmp_client->file_descriptor);
         HttpRequest_display(req);
         fflush(stdout);
         req_que_push(&tmp_client->req_queue, req);
@@ -145,6 +179,9 @@ int main(int argc, char *argv[]) {
         HttpResponse tmp_rsp = tmp_client->rsp_fun(tmp_req);
         tmp_client->write_buf =
             HttpResponse_to_bytes(tmp_rsp, &tmp_client->write_buf_size);
+        tmp_client->write_buf_done = 0;
+        LOG_INFO("HTTP response fd = %d", tmp_client->file_descriptor);
+        HttpResponse_display(tmp_rsp);
       }
     }
     clear_dyn_arr_client(&client_list);

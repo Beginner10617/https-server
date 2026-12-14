@@ -27,7 +27,7 @@ void HttpRequest_display(HttpRequest req) {
       printf("%x ", req.body[i]);
     printf("\n");
   }
-  printf("}");
+  printf("}\n");
 }
 
 void HttpResponse_display(HttpResponse rsp) {
@@ -48,7 +48,7 @@ void HttpResponse_display(HttpResponse rsp) {
       printf("%x ", rsp.body[i]);
     printf("\n");
   }
-  printf("}");
+  printf("}\n");
 }
 
 char *IntToStr(unsigned int x) {
