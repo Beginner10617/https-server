@@ -143,7 +143,6 @@ int main(int argc, char *argv[]) {
       if (tmp_client->write_buf == NULL && tmp_client->req_queue.size) {
         HttpRequest tmp_req = req_que_pop(&tmp_client->req_queue);
         HttpResponse tmp_rsp = tmp_client->rsp_fun(tmp_req);
-        // TODO: HttpResponse_to_bytes needs to be implemented
         tmp_client->write_buf =
             HttpResponse_to_bytes(tmp_rsp, &tmp_client->write_buf_size);
       }

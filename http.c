@@ -51,6 +51,69 @@ void HttpResponse_display(HttpResponse rsp) {
   printf("}");
 }
 
+char *IntToStr(unsigned int x) {
+  char *out;
+  if (x == 0) {
+    out = malloc(sizeof(char) * 2);
+    out[0] = '0';
+    out[1] = 0;
+    return out;
+  }
+  unsigned int y = 0, z = x;
+  while (z) {
+    z = z / 10;
+    y++;
+  }
+  out = malloc(sizeof(char) * (y + 1));
+  assert(out);
+  out[y--] = 0;
+  while (x) {
+    out[y--] = x % 10 + '0';
+    x = x / 10;
+  }
+  return out;
+}
+
+uint8_t *HttpResponse_to_bytes(HttpResponse rsp, size_t *size) {
+  char *status_code = IntToStr(rsp.status_code);
+  *size =
+      strlen(rsp.version) + strlen(status_code) + strlen(rsp.reason_phrase) + 4;
+  for (size_t i = 0; i < rsp.header_count; i++)
+    *size += strlen(rsp.headers[i].name) + strlen(rsp.headers[i].value) + 4;
+  *size += 2 + rsp.body_length;
+  uint8_t *out = malloc(sizeof(uint8_t) * (*size + 1));
+  size_t j = 0;
+  // status line
+  for (size_t i = 0; i < strlen(rsp.version); i++)
+    out[j++] = rsp.version[i];
+  out[j++] = ' ';
+  for (size_t i = 0; i < strlen(status_code); i++)
+    out[j++] = status_code[i];
+  free(status_code);
+  out[j++] = ' ';
+  for (size_t i = 0; i < strlen(rsp.reason_phrase); i++)
+    out[j++] = rsp.reason_phrase[i];
+  out[j++] = '\r';
+  out[j++] = '\n';
+  // headers
+  for (size_t head = 0; head < rsp.header_count; head++) {
+    for (size_t i = 0; i < strlen(rsp.headers[head].name); i++)
+      out[j++] = rsp.headers[head].name[i];
+    out[j++] = ':';
+    out[j++] = ' ';
+    for (size_t i = 0; i < strlen(rsp.headers[head].value); i++)
+      out[j++] = rsp.headers[head].value[i];
+    out[j++] = '\r';
+    out[j++] = '\n';
+  }
+  out[j++] = '\r';
+  out[j++] = '\n';
+  for (size_t i = 0; i < rsp.body_length; i++)
+    out[j++] = rsp.body[i];
+  out[j++] = 0;
+  return out;
+}
+
 void byte_stream_init(byte_stream *bs) {
   assert(bs);
   bs->cap = 1;
